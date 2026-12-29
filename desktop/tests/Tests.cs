@@ -362,7 +362,7 @@ namespace StreamHub
         {
             const string clientId = "1234567890-abcdefg.apps.googleusercontent.com";
             const string scope = "https://www.googleapis.com/auth/youtube.force-ssl";
-            const string token = "ya29.a0-PRETEND-TOKEN-FOR-TESTS-ONLY";
+            const string token = "pretend-access-token-for-tests-only"; // not shaped like a real one, on purpose
             string origin = "http://localhost:" + FreePort();
 
             using (HttpClient http = new HttpClient())

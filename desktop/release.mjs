@@ -1,12 +1,14 @@
 /**
- * Makes a release of the desktop app: builds StreamHub.exe and signs it, so that copies
- * already out there will accept it as a genuine update.
+ * Makes a release of the desktop app, in two steps so that what gets published is exactly
+ * what was tried first.
  *
- *   npm run release                    build and sign. Nothing leaves this computer.
- *   npm run release -- --publish       also upload it to GitHub as a new release, which is
- *                                      what makes other people's copies update. Needs the
- *                                      GitHub CLI (gh), signed in.
- *       --notes="What changed"         the release notes to publish with it
+ *   npm run release
+ *       Builds StreamHub.exe and signs it, so that copies already out there will accept it
+ *       as a genuine update. Nothing leaves this computer. Try dist-desktop/StreamHub.exe.
+ *
+ *   npm run release -- --publish --notes="What changed"
+ *       Uploads that same file to GitHub as a new release, which is what makes other
+ *       people's copies update. Needs the GitHub CLI (gh), signed in.
  *
  * The version comes from package.json. Raise it first (npm version patch --no-git-tag-version):
  * copies only update to a version higher than their own.
@@ -16,12 +18,29 @@
  * to download the next version by hand once.
  */
 import { execFileSync } from 'node:child_process';
-import { createHash, createPrivateKey, generateKeyPairSync, sign, verify } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { build, keyNumbers, main, privateKeyFile, publicKey, publicKeyFile, step, updateRepository } from './pipeline.mjs';
+import { dirname, join } from 'node:path';
+import {
+  build,
+  keyNumbers,
+  main,
+  packageInfo,
+  privateKeyFile,
+  publicKey,
+  publicKeyFile,
+  root,
+  step,
+  updateRepository,
+} from './pipeline.mjs';
+
+const exe = join(root, 'dist-desktop', 'StreamHub.exe');
+const signatureFile = `${exe}.sig`;
+/** What `npm run release` last built, so --publish can tell it is publishing that and nothing else. */
+const recordFile = join(root, 'dist-desktop', 'release.json');
 
 const option = (name) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 /** Load the signing key, creating it on first use, and make sure it is the one builds check against. */
 function signingKey() {
@@ -56,8 +75,47 @@ function signingKey() {
   return privateKey;
 }
 
-function publish(repository, version, files, notes) {
-  if (!repository) throw new Error('Set "repository" in package.json to the GitHub repository (for example "github:your-name/streamhub") before publishing.');
+async function buildAndSign() {
+  if (!updateRepository()) {
+    throw new Error('Set "repository" in package.json to the GitHub repository (for example "github:your-name/streamhub") first.\nA release built without it would never look for updates.');
+  }
+  const key = signingKey(); // before building, so the exe carries the public key
+  const { version } = await build();
+
+  step('Signing');
+  const bytes = readFileSync(exe);
+  const signature = sign('sha256', bytes, key);
+  if (!verify('sha256', bytes, key, signature)) throw new Error("The signature didn't verify; not releasing.");
+  writeFileSync(signatureFile, `${signature.toString('base64')}\n`);
+  writeFileSync(recordFile, `${JSON.stringify({ version, sha256: sha256(bytes) }, null, 2)}\n`);
+
+  console.log(`${exe}\n${signatureFile}\nsha256 ${sha256(bytes)}`);
+  console.log(`\nSigned v${version}. Try it, then publish it with: npm run release -- --publish`);
+}
+
+/** Upload what buildAndSign last produced, after checking it is intact, signed and the current version. */
+function publish() {
+  const repository = updateRepository();
+  const { version } = packageInfo();
+  if (!existsSync(exe) || !existsSync(signatureFile) || !existsSync(recordFile)) {
+    throw new Error('Nothing to publish yet. Run "npm run release" first, and try the app it builds.');
+  }
+
+  const bytes = readFileSync(exe);
+  const record = JSON.parse(readFileSync(recordFile, 'utf8'));
+  if (record.version !== version || record.sha256 !== sha256(bytes)) {
+    throw new Error(`dist-desktop/StreamHub.exe isn't the signed build of v${version}. Run "npm run release" again.`);
+  }
+  const key = publicKey();
+  const publicHalf = createPublicKey({
+    format: 'jwk',
+    key: { kty: 'RSA', n: Buffer.from(key.modulus, 'base64').toString('base64url'), e: Buffer.from(key.exponent, 'base64').toString('base64url') },
+  });
+  const signature = Buffer.from(readFileSync(signatureFile, 'utf8').trim(), 'base64');
+  if (!verify('sha256', bytes, publicHalf, signature)) {
+    throw new Error("The signature doesn't match the project's key, so copies of the app would reject this release.");
+  }
+
   try {
     execFileSync('gh', ['--version'], { stdio: 'ignore' });
   } catch {
@@ -66,27 +124,17 @@ function publish(repository, version, files, notes) {
   step(`Publishing v${version} to github.com/${repository}`);
   execFileSync(
     'gh',
-    ['release', 'create', `v${version}`, ...files, '--repo', repository, '--title', `StreamHub ${version}`, '--notes', notes],
+    [
+      'release', 'create', `v${version}`, exe, signatureFile,
+      '--repo', repository,
+      '--title', `StreamHub ${version}`,
+      '--notes', option('notes') ?? `StreamHub ${version}`,
+    ],
     { stdio: 'inherit' },
   );
 }
 
 await main(async () => {
-  const key = signingKey(); // before building, so the exe carries the public key
-  const { exe, version } = await build();
-
-  step('Signing');
-  const bytes = readFileSync(exe);
-  const signature = sign('sha256', bytes, key);
-  if (!verify('sha256', bytes, key, signature)) throw new Error("The signature didn't verify; not releasing.");
-  const signatureFile = `${exe}.sig`;
-  writeFileSync(signatureFile, `${signature.toString('base64')}\n`);
-  console.log(`${exe}\n${signatureFile}\nsha256 ${createHash('sha256').update(bytes).digest('hex')}`);
-
-  const repository = updateRepository();
-  if (process.argv.includes('--publish')) {
-    publish(repository, version, [exe, signatureFile], option('notes') ?? `StreamHub ${version}`);
-  } else {
-    console.log(`\nSigned v${version}. To make copies of the app update to it, publish it: npm run release -- --publish`);
-  }
+  if (process.argv.includes('--publish')) publish();
+  else await buildAndSign();
 });
