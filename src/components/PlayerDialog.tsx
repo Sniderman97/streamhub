@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { cx, useHub } from '../hub';
-import { signIn, useGoogleToken } from '../lib/google';
+import { clientIdFor, signIn, useGoogleToken } from '../lib/google';
 import { compact, timeAgo, useAsync } from '../lib/hooks';
 import { type Comment, comments, getRating, postComment, type Rating, rate, watchPage } from '../lib/youtube';
 import type { Video } from '../types';
@@ -42,13 +42,14 @@ export function PlayerDialog({ video, onClose }: { video: Video; onClose: () => 
   }, [token, video.id]);
 
   const connect = async () => {
-    if (!hub.settings.googleClientId.trim()) {
+    const clientId = clientIdFor(hub.settings.googleClientId);
+    if (!clientId) {
       hub.notify('Google sign-in needs a one-time setup — see Settings › YouTube.');
       hub.openSettings();
       return;
     }
     try {
-      await signIn(hub.settings.googleClientId);
+      await signIn(clientId);
     } catch (err) {
       hub.notify(err instanceof Error ? err.message : 'Google sign-in failed.');
     }

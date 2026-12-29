@@ -34,7 +34,7 @@ function defaults(): AppState {
       region: 'US',
       tmdbKey: import.meta.env.VITE_TMDB_KEY ?? '',
       youtubeKey: import.meta.env.VITE_YOUTUBE_KEY ?? '',
-      googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '',
+      googleClientId: '', // the person's own; a built-in one is not saved (lib/google.ts)
       channels: DEFAULT_CHANNELS,
       previews: true,
     },

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { genresFor } from './genres';
+import { clientIdFor } from './google';
 import { opensInApp } from './launch';
 import { nextEpisode, showProgress } from './progress';
 import { genreAffinity, type Interest, rank, topSeeds } from './recommend';
@@ -12,6 +13,20 @@ import type { Settings, Title } from '../types';
 
 const show = { name: 'Severance', mediaType: 'tv' } as const;
 const film = { name: 'Palm Springs', mediaType: 'movie' } as const;
+
+describe('clientIdFor', () => {
+  it("uses the person's own client ID when they entered one", () => {
+    expect(clientIdFor(' mine.apps.googleusercontent.com ', 'built-in.apps.googleusercontent.com')).toBe(
+      'mine.apps.googleusercontent.com',
+    );
+  });
+
+  it('falls back to the one built into the copy, and to nothing when there is neither', () => {
+    expect(clientIdFor('', 'built-in.apps.googleusercontent.com')).toBe('built-in.apps.googleusercontent.com');
+    expect(clientIdFor('   ', 'built-in.apps.googleusercontent.com')).toBe('built-in.apps.googleusercontent.com');
+    expect(clientIdFor('', '')).toBe('');
+  });
+});
 
 describe('watchUrl', () => {
   it('links straight to the title when the service id is known', () => {

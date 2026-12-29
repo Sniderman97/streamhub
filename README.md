@@ -79,8 +79,13 @@ on Home and in the YouTube section. Warhammer is followed by default, and the Yo
 also shows fresh trailers from each service's official channel.
 
 **With your Google account:** signing in pulls in your real subscriptions and makes the
-**Like** button and **comments** in the player act on your YouTube account. Google requires
-every app to register, so this needs a one-time setup:
+**Like** button and **comments** in the player act on your YouTube account.
+
+If the copy you were given already has Google sign-in set up, **Settings → Sign in with
+Google** shows just a button. Before it works for you, the person who shared the app has to
+add your Google address to their list of testers; until then Google answers "Access blocked".
+
+Otherwise, Google requires every app to register, so this needs a one-time setup:
 
 1. Open the [Google Cloud console](https://console.cloud.google.com) and create a project.
 2. **APIs & Services → Library**: enable **YouTube Data API v3**.
@@ -95,6 +100,13 @@ every app to register, so this needs a one-time setup:
 
 Google shows an "unverified app" notice to test users; that is expected for a private app.
 A sign-in lasts about an hour, then the button asks again.
+
+**Sharing your setup with friends.** To save them steps 1 to 5, build your client ID into
+the copies you share: put `VITE_GOOGLE_CLIENT_ID=<your client ID>` in a file named
+`.env.local` in the project folder (it is not committed) and build or release as usual. A
+client ID is not a secret. You still add each friend's Google address as a test user, and
+everyone shares your project's daily YouTube allowance. Each person's sign-in stays on their
+own device.
 
 In the Windows app, Google's sign-in page opens in your regular browser and comes straight
 back (Google doesn't allow its sign-in inside an app's own window). Close the browser
@@ -213,7 +225,7 @@ key.
 
 1. Raise the version: `npm version patch --no-git-tag-version` (or `minor`). Copies only
    move to a higher version than their own.
-2. `npm run release` builds and signs. Try `dist-desktop/StreamHub.exe` before going further:
+2. `npm run release` builds and signs. Try `dist-release/StreamHub.exe` before going further:
    whatever is published is what everyone gets.
 3. `npm run release -- --publish --notes="What changed"` uploads it to GitHub as a release.
    This needs the [GitHub CLI](https://cli.github.com), signed in.

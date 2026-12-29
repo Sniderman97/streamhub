@@ -10,8 +10,19 @@ import { googleSignIn, isDesktop } from './desktop';
  * Google. It lasts about an hour; after that, sign in again.
  *
  * Requires an OAuth "Web application" client id from the Google Cloud console
- * (see README: "Google sign-in").
+ * (see README: "Google sign-in"): either one built into this copy, or the person's own.
  */
+
+/**
+ * A client ID put into this copy when it was built (VITE_GOOGLE_CLIENT_ID), so the people it
+ * is shared with have nothing to paste. A client ID is not a secret.
+ */
+export const BUILT_IN_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
+
+/** The client ID to sign in with: the person's own from Settings if they entered one, else the built-in one. */
+export function clientIdFor(own: string, builtIn: string = BUILT_IN_CLIENT_ID): string {
+  return own.trim() || builtIn.trim();
+}
 
 // One scope covers reading subscriptions and liking/commenting.
 const SCOPE = 'https://www.googleapis.com/auth/youtube.force-ssl';

@@ -114,10 +114,31 @@ async function restoreSdk() {
   return dir;
 }
 
-function buildWeb() {
+/**
+ * Whether this build carries a Google client ID (VITE_GOOGLE_CLIENT_ID, usually from
+ * .env.local), so the people it is shared with can sign in to YouTube without pasting one.
+ * A value that isn't shaped like a client ID stops the build: a typo would ship a sign-in
+ * button that can't work.
+ */
+async function builtInClientId() {
+  const { loadEnv } = await import('vite');
+  const id = (loadEnv('production', root, 'VITE_').VITE_GOOGLE_CLIENT_ID ?? '').trim();
+  if (id && !/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id)) {
+    throw new Error("VITE_GOOGLE_CLIENT_ID isn't a Google OAuth client ID (they end in .apps.googleusercontent.com).");
+  }
+  return id !== '';
+}
+
+async function buildWeb() {
   step('Building the web app');
+  const signIn = await builtInClientId();
   run(process.execPath, [join(root, 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit']);
   run(process.execPath, [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build']);
+  console.log(
+    signIn
+      ? 'Google sign-in: client ID built in'
+      : 'Google sign-in: no client ID built in (each person pastes their own in Settings)',
+  );
 }
 
 function makeIcon() {
@@ -192,7 +213,7 @@ export async function build({ skipWeb = false, version = packageInfo().version, 
   checkPlatform();
   mkdirSync(obj, { recursive: true });
   const sdk = await restoreSdk();
-  if (!skipWeb || !existsSync(join(root, 'dist', 'index.html'))) buildWeb();
+  if (!skipWeb || !existsSync(join(root, 'dist', 'index.html'))) await buildWeb();
   const icon = makeIcon();
   const notices = writeNotices(sdk);
   const info = writeBuildInfo(version);

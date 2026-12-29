@@ -108,6 +108,7 @@ export interface Settings {
   region: string;
   tmdbKey: string;
   youtubeKey: string;
+  /** The person's own Google OAuth client ID. Empty means: use the one built into this copy, if any. */
   googleClientId: string;
   channels: Channel[];
   /** Play trailers / videos when hovering a card. */

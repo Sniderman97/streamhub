@@ -4,7 +4,8 @@
  *
  *   npm run release
  *       Builds StreamHub.exe and signs it, so that copies already out there will accept it
- *       as a genuine update. Nothing leaves this computer. Try dist-desktop/StreamHub.exe.
+ *       as a genuine update. Nothing leaves this computer. Try dist-release/StreamHub.exe.
+ *       (Its own folder, so a release never has to overwrite a copy that is running.)
  *
  *   npm run release -- --publish --notes="What changed"
  *       Uploads that same file to GitHub as a new release, which is what makes other
@@ -34,10 +35,11 @@ import {
   updateRepository,
 } from './pipeline.mjs';
 
-const exe = join(root, 'dist-desktop', 'StreamHub.exe');
+const out = join(root, 'dist-release');
+const exe = join(out, 'StreamHub.exe');
 const signatureFile = `${exe}.sig`;
 /** What `npm run release` last built, so --publish can tell it is publishing that and nothing else. */
-const recordFile = join(root, 'dist-desktop', 'release.json');
+const recordFile = join(out, 'release.json');
 
 const option = (name) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -80,7 +82,7 @@ async function buildAndSign() {
     throw new Error('Set "repository" in package.json to the GitHub repository (for example "github:your-name/streamhub") first.\nA release built without it would never look for updates.');
   }
   const key = signingKey(); // before building, so the exe carries the public key
-  const { version } = await build();
+  const { version } = await build({ out });
 
   step('Signing');
   const bytes = readFileSync(exe);
@@ -104,7 +106,7 @@ function publish() {
   const bytes = readFileSync(exe);
   const record = JSON.parse(readFileSync(recordFile, 'utf8'));
   if (record.version !== version || record.sha256 !== sha256(bytes)) {
-    throw new Error(`dist-desktop/StreamHub.exe isn't the signed build of v${version}. Run "npm run release" again.`);
+    throw new Error(`dist-release/StreamHub.exe isn't the signed build of v${version}. Run "npm run release" again.`);
   }
   const key = publicKey();
   const publicHalf = createPublicKey({

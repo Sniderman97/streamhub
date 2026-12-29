@@ -11,7 +11,7 @@ import {
   setAutoUpdate,
   type UpdateStatus,
 } from '../lib/desktop';
-import { getToken, signIn, signOut, useGoogleToken } from '../lib/google';
+import { BUILT_IN_CLIENT_ID, clientIdFor, getToken, signIn, signOut, useGoogleToken } from '../lib/google';
 import { opensInApp } from '../lib/launch';
 import { SERVICES } from '../lib/services';
 import {
@@ -134,6 +134,10 @@ function YouTubeSection() {
   const token = useGoogleToken();
   const { channels, googleClientId, youtubeKey } = hub.settings;
   const [clientId, setClientId] = useState(googleClientId);
+  // A copy with a client ID built in needs no field, unless the person brought their own.
+  const [ownId, setOwnId] = useState(
+    !BUILT_IN_CLIENT_ID || (!!googleClientId.trim() && googleClientId.trim() !== BUILT_IN_CLIENT_ID),
+  );
   const [apiKey, setApiKey] = useState(youtubeKey);
   const [channelInput, setChannelInput] = useState('');
   const [busy, setBusy] = useState<'google' | 'channel'>();
@@ -147,9 +151,11 @@ function YouTubeSection() {
   };
 
   const connect = async () => {
-    const id = clientId.trim();
+    const own = ownId ? clientId.trim() : '';
+    const id = clientIdFor(own);
     if (!id) return hub.notify('Paste your Google OAuth client ID first.');
-    saveSettings({ googleClientId: id });
+    // Only a person's own ID is saved, so a copy keeps following its built-in one.
+    saveSettings({ googleClientId: own === BUILT_IN_CLIENT_ID ? '' : own });
     setBusy('google');
     try {
       await signIn(id);
@@ -223,10 +229,17 @@ function YouTubeSection() {
       <h4>Sign in with Google</h4>
       <p className="muted">
         Pulls in your real YouTube subscriptions, and lets Like and Comment in the player act on your YouTube account. Your
-        sign-in stays on this device and is only sent to Google. One-time setup: create an OAuth client ID in the Google
-        Cloud console (steps in the README) and paste it here.
+        sign-in stays on this device and is only sent to Google.
+        {!BUILT_IN_CLIENT_ID &&
+          ' One-time setup: create an OAuth client ID in the Google Cloud console (steps in the README) and paste it here.'}
         {isDesktop && ' Google sign-in opens in your browser and comes straight back.'}
       </p>
+      {BUILT_IN_CLIENT_ID && !token && (
+        <p className="muted">
+          If Google answers “Access blocked”, ask whoever shared StreamHub with you to add your Google address to their
+          list of testers, then try again.
+        </p>
+      )}
       {token ? (
         <div className="field-row">
           <span className="note is-ok">Signed in to Google.</span>
@@ -239,17 +252,28 @@ function YouTubeSection() {
         </div>
       ) : (
         <div className="field-row">
-          <input
-            type="text"
-            spellCheck={false}
-            placeholder="Google OAuth client ID (…apps.googleusercontent.com)"
-            aria-label="Google OAuth client ID"
-            value={clientId}
-            onChange={(e) => setClientId(e.target.value)}
-          />
+          {ownId && (
+            <input
+              type="text"
+              spellCheck={false}
+              placeholder={
+                BUILT_IN_CLIENT_ID
+                  ? 'Your own client ID (leave empty to use the built-in one)'
+                  : 'Google OAuth client ID (…apps.googleusercontent.com)'
+              }
+              aria-label="Google OAuth client ID"
+              value={clientId}
+              onChange={(e) => setClientId(e.target.value)}
+            />
+          )}
           <button type="button" className="btn is-primary" disabled={busy === 'google'} onClick={connect}>
             {busy === 'google' ? 'Waiting for Google…' : 'Sign in with Google'}
           </button>
+          {!ownId && (
+            <button type="button" className="btn is-quiet" onClick={() => setOwnId(true)}>
+              Use my own client ID
+            </button>
+          )}
         </div>
       )}
 
