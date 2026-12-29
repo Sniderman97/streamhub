@@ -93,8 +93,18 @@ export interface Channel {
   source: 'manual' | 'google';
 }
 
+/** Desktop app: where a service's pages open. */
+export type OpenMode = 'app' | 'browser';
+
 export interface Settings {
   services: ServiceId[];
+  /**
+   * Desktop app only: services the user sends to their regular browser. Anything not
+   * listed plays in the app's own player window.
+   */
+  openIn: Partial<Record<ServiceId, OpenMode>>;
+  /** Desktop app only: download new versions as they come out. */
+  autoUpdate: boolean;
   region: string;
   tmdbKey: string;
   youtubeKey: string;

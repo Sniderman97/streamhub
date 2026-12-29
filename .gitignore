@@ -1,5 +1,8 @@
 node_modules
 dist
+dist-desktop
+desktop/obj
+desktop/packages
 *.local
 .env
 .DS_Store

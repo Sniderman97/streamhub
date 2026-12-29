@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { genresFor } from './genres';
+import { opensInApp } from './launch';
 import { nextEpisode, showProgress } from './progress';
 import { genreAffinity, type Interest, rank, topSeeds } from './recommend';
 import { SAMPLE_TITLES } from './sample';
@@ -7,7 +8,7 @@ import { inUserOrder, matchProvider, SERVICES, watchUrl } from './services';
 import { pickTrailer } from './tmdb';
 import { extractIds } from './wikidata';
 import { parseChannelInput } from './youtube';
-import type { Title } from '../types';
+import type { Settings, Title } from '../types';
 
 const show = { name: 'Severance', mediaType: 'tv' } as const;
 const film = { name: 'Palm Springs', mediaType: 'movie' } as const;
@@ -83,6 +84,20 @@ describe('matchProvider', () => {
 describe('inUserOrder', () => {
   it("keeps the user's order and drops services they don't have", () => {
     expect(inUserOrder(['hulu', 'netflix', 'tubi'], ['netflix', 'disney', 'hulu'])).toEqual(['netflix', 'hulu']);
+  });
+});
+
+describe('opensInApp (desktop app)', () => {
+  const settings = { openIn: { hulu: 'browser', netflix: 'app' } } as Settings;
+
+  it("plays in the app's own window unless the person sent that service to their browser", () => {
+    expect(opensInApp(settings, 'netflix')).toBe(true);
+    expect(opensInApp(settings, 'disney')).toBe(true);
+    expect(opensInApp(settings, 'hulu')).toBe(false);
+  });
+
+  it('treats a pasted link with no known service as in-app', () => {
+    expect(opensInApp(settings)).toBe(true);
   });
 });
 

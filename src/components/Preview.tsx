@@ -12,6 +12,11 @@ const HOVER_DELAY_MS = 550;
 /* One preview plays at a time. */
 let stopCurrent: (() => void) | undefined;
 
+/** Stop whichever preview is playing, because something else is about to take over the screen. */
+export function stopPreview(): void {
+  stopCurrent?.();
+}
+
 /* Sound preference: session-wide, shared by every preview. */
 let soundOn = false;
 const soundListeners = new Set<() => void>();

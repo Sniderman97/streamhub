@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { Channel, LibraryEntry, ServiceId, Settings, Status, Title } from '../types';
+import type { Channel, LibraryEntry, OpenMode, ServiceId, Settings, Status, Title } from '../types';
 import { nextEpisode } from './progress';
 import type { Interest } from './recommend';
 import { sampleLibrary } from './sample';
@@ -29,6 +29,8 @@ function defaults(): AppState {
   return {
     settings: {
       services: [...ALL_SERVICE_IDS],
+      openIn: {},
+      autoUpdate: true,
       region: 'US',
       tmdbKey: import.meta.env.VITE_TMDB_KEY ?? '',
       youtubeKey: import.meta.env.VITE_YOUTUBE_KEY ?? '',
@@ -51,6 +53,7 @@ function load(): AppState {
       const saved = JSON.parse(raw) as Partial<AppState>;
       const settings = { ...base.settings, ...saved.settings };
       settings.services = (settings.services ?? []).filter(isServiceId);
+      settings.openIn = settings.openIn && typeof settings.openIn === 'object' ? settings.openIn : {};
       state = { settings, library: saved.library ?? {}, history: saved.history ?? {}, seeded: !!saved.seeded };
     }
   } catch {
@@ -99,6 +102,11 @@ export const getState = (): AppState => state;
 
 export function saveSettings(patch: Partial<Settings>): void {
   commit({ ...state, settings: { ...state.settings, ...patch } });
+}
+
+/** Desktop app: send a service's titles to the regular browser, or back to the in-app player. */
+export function setOpenMode(id: ServiceId, mode: OpenMode): void {
+  saveSettings({ openIn: { ...state.settings.openIn, [id]: mode } });
 }
 
 export function toggleService(id: ServiceId): void {

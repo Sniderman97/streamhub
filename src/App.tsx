@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DetailsDialog } from './components/DetailsDialog';
 import { Icon } from './components/Icon';
 import { PlayerDialog } from './components/PlayerDialog';
+import { stopPreview } from './components/Preview';
 import { SettingsDialog } from './components/SettingsDialog';
 import { type Hub, HubContext } from './hub';
 import { isLive } from './lib/catalog';
+import { hello, isDesktop, onUpdateStatus } from './lib/desktop';
 import { launchTitle } from './lib/launch';
-import { recordInterest, useStore } from './lib/store';
+import { getState, recordInterest, useStore } from './lib/store';
 import { Browse } from './pages/Browse';
 import { Home } from './pages/Home';
 import { ListPage } from './pages/ListPage';
@@ -59,6 +61,19 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToast(undefined), 4000);
   }, []);
 
+  // Desktop app: say hello, which starts its check for a newer version, and announce one
+  // once it has been downloaded.
+  useEffect(() => {
+    if (!isDesktop) return;
+    hello(getState().settings.autoUpdate);
+    let announced: string | undefined;
+    return onUpdateStatus((status) => {
+      if (status.state !== 'ready' || !status.version || status.version === announced) return;
+      announced = status.version;
+      notify(`StreamHub ${status.version} is ready. It installs the next time you open the app.`);
+    });
+  }, [notify]);
+
   const hub = useMemo<Hub>(
     () => ({
       settings,
@@ -69,6 +84,7 @@ export default function App() {
         setDetails(title);
       },
       playTitle(title: Title, entry?: LibraryEntry) {
+        stopPreview();
         recordInterest(title, 3);
         void launchTitle(settings, title, entry).then((opened) => {
           if (!opened) {

@@ -1,18 +1,37 @@
-import type { LibraryEntry, Settings, Title } from '../types';
+import type { LibraryEntry, ServiceId, Settings, Title } from '../types';
 import { watchOptions } from './catalog';
+import { isDesktop, openInApp } from './desktop';
 import { inUserOrder, service } from './services';
 import { touchEntry } from './store';
 
 /**
  * Opening a title on its streaming service.
  *
- * This module is the only place that decides HOW a link opens. Today that's a new browser
- * tab (the service's website — never an installed app). A desktop build can swap `openUrl`
- * / `openPending` for an in-app browser window per service without touching the UI.
+ * This module is the only place that decides HOW a link opens. It is always the service's
+ * website, never an installed app:
+ *
+ *   in a browser        a new tab
+ *   in the desktop app  StreamHub's own player window, unless the person has sent that
+ *                       service to their regular browser in Settings
  */
 
+/** Open a page in a new browser tab. (In the desktop app, that means the person's own browser.) */
 export function openUrl(url: string): void {
   window.open(url, '_blank', 'noopener');
+}
+
+/** Desktop app: does this service play in StreamHub's own window? True unless the person chose their browser for it. */
+export function opensInApp(settings: Settings, serviceId?: ServiceId): boolean {
+  return (serviceId ? settings.openIn[serviceId] : undefined) !== 'browser';
+}
+
+/** Open one page of a title: `url` on `serviceId` (unknown for a link the person pasted). */
+export function openOnService(settings: Settings, title: Title, url: string, serviceId?: ServiceId): void {
+  if (isDesktop && opensInApp(settings, serviceId)) {
+    openInApp(url, serviceId ? service(serviceId).name : '', title.name);
+  } else {
+    openUrl(url);
+  }
 }
 
 interface PendingTab {
@@ -57,15 +76,17 @@ function openPending(label: string): PendingTab {
  */
 export async function launchTitle(settings: Settings, title: Title, entry?: LibraryEntry): Promise<boolean> {
   if (entry?.customUrl) {
-    openUrl(entry.customUrl);
+    openOnService(settings, title, entry.customUrl, entry.service);
     touchEntry(title.key);
     return true;
   }
 
-  // Only pre-open a tab when we already expect to have somewhere to send it; otherwise
-  // look first, so "not available" doesn't flash an empty tab.
+  // In a browser, only pre-open a tab when we already expect to have somewhere to send it;
+  // otherwise look first, so "not available" doesn't flash an empty tab. The desktop app
+  // isn't bound by popup blockers, so it simply waits for the link.
   const expected = entry?.service ?? inUserOrder(title.services ?? [], settings.services)[0];
-  const pending = expected ? openPending(`Opening ${title.name} on ${service(expected).name}…`) : undefined;
+  const pending =
+    expected && !isDesktop ? openPending(`Opening ${title.name} on ${service(expected).name}…`) : undefined;
 
   try {
     const { options } = await watchOptions(settings, title, entry);
@@ -75,7 +96,7 @@ export async function launchTitle(settings: Settings, title: Title, entry?: Libr
       return false;
     }
     if (pending) pending.go(pick.url);
-    else openUrl(pick.url);
+    else openOnService(settings, title, pick.url, pick.service);
     if (entry) touchEntry(title.key);
     return true;
   } catch {

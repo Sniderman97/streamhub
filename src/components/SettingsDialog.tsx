@@ -1,7 +1,18 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useHub } from '../hub';
 import { clearCache } from '../lib/cache';
+import {
+  type AppInfo,
+  appInfo,
+  checkForUpdates,
+  isDesktop,
+  onUpdateStatus,
+  restartApp,
+  setAutoUpdate,
+  type UpdateStatus,
+} from '../lib/desktop';
 import { getToken, signIn, signOut, useGoogleToken } from '../lib/google';
+import { opensInApp } from '../lib/launch';
 import { SERVICES } from '../lib/services';
 import {
   addChannel,
@@ -11,6 +22,7 @@ import {
   removeChannel,
   saveSettings,
   setGoogleChannels,
+  setOpenMode,
   toggleService,
   useStore,
 } from '../lib/store';
@@ -213,6 +225,7 @@ function YouTubeSection() {
         Pulls in your real YouTube subscriptions, and lets Like and Comment in the player act on your YouTube account. Your
         sign-in stays on this device and is only sent to Google. One-time setup: create an OAuth client ID in the Google
         Cloud console (steps in the README) and paste it here.
+        {isDesktop && ' Google sign-in opens in your browser and comes straight back.'}
       </p>
       {token ? (
         <div className="field-row">
@@ -267,6 +280,119 @@ function YouTubeSection() {
   );
 }
 
+function updateText(status: UpdateStatus): string {
+  switch (status.state) {
+    case 'checking':
+      return 'Checking for a newer version…';
+    case 'current':
+      return 'You have the latest version.';
+    case 'downloading':
+      return `Downloading version ${status.version}…`;
+    case 'ready':
+      return `Version ${status.version} is ready to install.`;
+    case 'failed':
+      return status.detail || "Couldn't check for updates.";
+    default:
+      return 'Not checked yet.';
+  }
+}
+
+/** Desktop app: which version this is, and keeping it up to date. */
+function AppSection() {
+  const hub = useHub();
+  const [info, setInfo] = useState<AppInfo>();
+  const [status, setStatus] = useState<UpdateStatus>();
+
+  useEffect(() => {
+    let showing = true;
+    appInfo().then(
+      (answer) => {
+        if (!showing) return;
+        setInfo(answer);
+        setStatus(answer.status);
+      },
+      () => undefined,
+    );
+    const stop = onUpdateStatus(setStatus);
+    return () => {
+      showing = false;
+      stop();
+    };
+  }, []);
+
+  if (!info || !status) return null;
+  const busy = status.state === 'checking' || status.state === 'downloading';
+
+  return (
+    <section>
+      <h3>This app</h3>
+      <p className="muted">StreamHub for Windows, version {info.version}.</p>
+      {info.updates ? (
+        <>
+          <label className="switch">
+            <input
+              type="checkbox"
+              checked={hub.settings.autoUpdate}
+              onChange={(e) => {
+                saveSettings({ autoUpdate: e.target.checked });
+                setAutoUpdate(e.target.checked);
+              }}
+            />
+            <span>Keep StreamHub up to date automatically</span>
+          </label>
+          <p className="muted">
+            New versions come from StreamHub's page on GitHub. Each one is checked to be genuine before it is used, and
+            goes in the next time you open the app.
+          </p>
+          <div className="field-row">
+            <span className={status.state === 'failed' ? 'note is-bad' : 'note is-ok'}>{updateText(status)}</span>
+            {status.state === 'ready' ? (
+              <button type="button" className="btn is-primary" onClick={restartApp}>
+                Restart and install
+              </button>
+            ) : (
+              <button type="button" className="btn" disabled={busy} onClick={checkForUpdates}>
+                Check now
+              </button>
+            )}
+          </div>
+          {info.problem && (
+            <p className="note is-bad">
+              {info.problem}{' '}
+              {info.releasesPage && (
+                <a href={info.releasesPage} target="_blank" rel="noopener">
+                  Or download the newest version yourself.
+                </a>
+              )}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="muted">This copy doesn't update itself. To get a newer version, ask whoever sent it to you.</p>
+      )}
+    </section>
+  );
+}
+
+/** Desktop app: the licence notices for the software built into it, fetched when opened. */
+function Notices() {
+  const [text, setText] = useState<string>();
+  return (
+    <details
+      className="notices"
+      onToggle={(e) => {
+        if (!e.currentTarget.open || text !== undefined) return;
+        fetch('/third-party-notices.txt')
+          .then((response) => (response.ok ? response.text() : ''))
+          .then(setText, () => setText(''));
+      }}
+    >
+      <summary>Open-source notices</summary>
+      <pre>{text === undefined ? 'Loading…' : text || "Couldn't load the notices."}</pre>
+    </details>
+  );
+}
+
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const hub = useHub();
   const library = hub.library;
@@ -307,17 +433,54 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             />
             <span>Play trailers and video previews when I hover a card</span>
           </label>
-          <p className="muted">
-            Movies and shows open on the service's website in your browser — never an installed app. YouTube plays right here.
-          </p>
+          {isDesktop ? (
+            <>
+              <p className="muted">
+                Movies and shows play in a StreamHub window, on the service's own website — never an installed app.
+                YouTube plays right here.
+              </p>
+              <h4>Open in my browser instead</h4>
+              <p className="muted">
+                If a service won't play properly inside StreamHub, or looks worse than it does in your browser, pick it
+                here. Its titles will open in your browser from then on.
+              </p>
+              <div className="service-toggles">
+                {SERVICES.filter((s) => hub.settings.services.includes(s.id)).map((s) => {
+                  const inBrowser = !opensInApp(hub.settings, s.id);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className="service-toggle"
+                      aria-pressed={inBrowser}
+                      onClick={() => setOpenMode(s.id, inBrowser ? 'app' : 'browser')}
+                    >
+                      <i style={{ background: s.color }} />
+                      {s.name}
+                      {inBrowser && <Icon name="external" size={15} />}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <p className="muted">
+              Movies and shows open on the service's website in your browser — never an installed app. YouTube plays right
+              here.
+            </p>
+          )}
         </section>
+
+        {isDesktop && <AppSection />}
 
         <section>
           <h3>Your data</h3>
           <p className="muted">
-            Your list, progress, viewing history, keys and settings are saved in this browser on this device. There is no
-            StreamHub account and no StreamHub server; the only places anything is sent are the services above, to fetch
-            what you see.
+            {isDesktop
+              ? 'Your list, progress, viewing history, keys, settings and your sign-ins to each service are saved on this PC, under your Windows account.'
+              : 'Your list, progress, viewing history, keys and settings are saved in this browser on this device.'}{' '}
+            There is no StreamHub account and no StreamHub server; the only places anything is sent are the services
+            above, to fetch what you see.
           </p>
           <div className="field-row">
             {hasSamples(library) && (
@@ -353,6 +516,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           Title data and images from TMDB; this product uses the TMDB API but is not endorsed or certified by TMDB. Streaming
           availability by JustWatch. Service links via Wikidata. Not affiliated with any streaming service.
         </p>
+        {isDesktop && <Notices />}
       </div>
     </Modal>
   );

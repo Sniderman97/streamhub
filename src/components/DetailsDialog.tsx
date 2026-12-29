@@ -3,7 +3,7 @@ import { useHub } from '../hub';
 import { watchOptions } from '../lib/catalog';
 import { GENRES } from '../lib/genres';
 import { useAsync } from '../lib/hooks';
-import { openUrl } from '../lib/launch';
+import { openOnService } from '../lib/launch';
 import { episodeLabel } from '../lib/progress';
 import { isServiceId, service, SERVICES } from '../lib/services';
 import {
@@ -15,7 +15,7 @@ import {
   touchEntry,
   updateEntry,
 } from '../lib/store';
-import type { LibraryEntry, Status, Title } from '../types';
+import type { LibraryEntry, Status, Title, WatchOption } from '../types';
 import { Icon } from './Icon';
 import { Thumb } from './Media';
 import { Modal } from './Modal';
@@ -177,8 +177,8 @@ export function DetailsDialog({ title, onClose }: { title: Title; onClose: () =>
     .filter(Boolean)
     .join(' · ');
 
-  const open = (url: string) => {
-    openUrl(url);
+  const open = (option: WatchOption) => {
+    openOnService(hub.settings, full, option.url, option.service);
     recordInterest(full, 3);
     if (entry) touchEntry(title.key);
   };
@@ -217,7 +217,7 @@ export function DetailsDialog({ title, onClose }: { title: Title; onClose: () =>
                 type="button"
                 className={i === 0 ? 'btn is-primary' : 'btn'}
                 title={option.direct ? `Opens the title's page on ${service(option.service).name}` : `Opens a search on ${service(option.service).name}`}
-                onClick={() => open(option.url)}
+                onClick={() => open(option)}
               >
                 <Icon name="play" />
                 Watch on {service(option.service).name}

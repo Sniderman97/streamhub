@@ -1320,6 +1320,29 @@ textarea:focus {
   font-size: 12px;
 }
 
+.notices {
+  margin-top: 10px;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.notices summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.notices pre {
+  max-height: 260px;
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  font: 11px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  white-space: pre-wrap;
+}
+
 /* ---------- toast ---------- */
 
 .toast {

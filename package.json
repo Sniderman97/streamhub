@@ -9,7 +9,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "desktop": "node desktop/build.mjs",
+    "desktop:test": "node desktop/test.mjs",
+    "release": "node desktop/release.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
