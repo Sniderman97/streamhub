@@ -15,6 +15,10 @@ There are two ways to use it: the **Windows app**, or in a **browser**.
 
 ## The Windows app
 
+**[Download StreamHub.exe](https://github.com/Sniderman97/streamhub/releases/latest/download/StreamHub.exe)**
+(always the newest version; older ones are on the
+[releases page](https://github.com/Sniderman97/streamhub/releases)).
+
 One file, `StreamHub.exe`. Nothing to install: put it anywhere (Desktop, Documents) and
 double-click it. It needs Windows 10 or 11.
 
